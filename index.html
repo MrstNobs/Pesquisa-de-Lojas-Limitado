@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Busca de Lojas</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    input { padding: 8px; margin-right: 10px; }
+    button { padding: 8px 12px; }
+    .cards:hover{ cursor: pointer; }
+    .cards { display: flex; flex-wrap: wrap; margin-top: 20px;  }
+    .card { border: 1px solid #ccc; border-radius: 6px; padding: 10px; margin: 10px; width: 200px; }
+    .card img { max-width: 100%; height: auto; display: block; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+
+  <h2>Busca de Lojas</h2>
+
+  <input type="text" id="termo" placeholder="O que buscar">
+  <input type="text" id="local" placeholder="Local">
+  <button onclick="buscar()">Buscar</button>
+
+  <div class="cards" id="resultados" onclick=""></div>
+  <button onclick="exportarExcel()">Transferir para Excel</button>
+
+
+  <script>
+    async function buscar() {
+      const termo = document.getElementById("termo").value;
+      const local = document.getElementById("local").value;
+
+      const response = await fetch("http://127.0.0.1:5000/Buscar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pesquisa: termo, local: local })
+      });
+
+      const lojas = await response.json();
+      const container = document.getElementById("resultados");
+      container.innerHTML = ""; // limpa resultados antigos
+
+      lojas.forEach(loja => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <img src="${loja.imagem}" alt="Imagem da loja">
+          <strong>${loja.nome}</strong><br>
+          Telefone: ${loja.telefone}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function exportarExcel() {
+      const container = document.getElementById("resultados");
+      const cards = container.children;
+      if (cards.length === 0) {
+        alert("Não há dados para exportar!");
+        return;
+      }
+
+      // Recria a lista de lojas que já mostramos nos cards
+      const lojas = Array.from(cards).map(card => {
+        return {
+          nome: card.querySelector("strong").innerText,
+          telefone: card.innerText.split("Telefone: ")[1] || "N/A",
+          imagem: card.querySelector("img").src
+        };
+      });
+
+      const response = await fetch("http://127.0.0.1:5000/exportar_excel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(lojas)
+      });
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "lojas.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    }
+
+  </script>
+
+</body>
+</html>
